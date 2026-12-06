@@ -1,0 +1,14 @@
+# Instrucciones locales para agentes (no subir)
+AGENTS.md
+docs/ARCHITECTURE.md
+
+# Entorno y dependencias
+.env
+.env.*
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+*.log
+.DS_Store
