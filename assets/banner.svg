@@ -1,0 +1,48 @@
+<svg width="1200" height="320" viewBox="0 0 1200 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#22D3EE" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="glow" cx="76%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0A0907" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="320" rx="16" fill="#0A0907"/>
+  <rect width="1200" height="320" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="320" rx="16" fill="url(#glow)"/>
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="15.5" stroke="#22D3EE" stroke-opacity="0.30"/>
+
+  <!-- File badge -->
+  <rect x="56" y="48" width="184" height="30" rx="15" fill="#0D161A" stroke="#22D3EE" stroke-opacity="0.5"/>
+  <circle cx="76" cy="63" r="4.5" fill="#22D3EE"/>
+  <text x="90" y="68" fill="#22D3EE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600">bridgemind.py</text>
+
+  <!-- Title & Subtitle -->
+  <text x="56" y="142" fill="#F8F6F0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.5">BridgeMind</text>
+  <text x="56" y="182" fill="#A8A29E" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20">Copiloto IA seguro: RAG con citas en Qdrant + consultas RPC sin SQL libre</text>
+
+  <!-- Tech pills -->
+  <rect x="56" y="226" width="96" height="28" rx="6" fill="#0D161A" stroke="#1E293B"/>
+  <text x="104" y="245" text-anchor="middle" fill="#22D3EE" font-family="ui-monospace, monospace" font-size="12">FastAPI</text>
+  <rect x="162" y="226" width="84" height="28" rx="6" fill="#0D161A" stroke="#1E293B"/>
+  <text x="204" y="245" text-anchor="middle" fill="#E7E5E4" font-family="ui-monospace, monospace" font-size="12">Qdrant</text>
+  <rect x="256" y="226" width="108" height="28" rx="6" fill="#0D161A" stroke="#1E293B"/>
+  <text x="310" y="245" text-anchor="middle" fill="#E7E5E4" font-family="ui-monospace, monospace" font-size="12">Postgres RPC</text>
+
+  <!-- Node constellation visual -->
+  <g transform="translate(830, 62)">
+    <line x1="60" y1="96" x2="180" y2="36" stroke="#22D3EE" stroke-opacity="0.4" stroke-width="2"/>
+    <line x1="60" y1="96" x2="180" y2="156" stroke="#22D3EE" stroke-opacity="0.4" stroke-width="2"/>
+    <line x1="180" y1="36" x2="290" y2="96" stroke="#22D3EE" stroke-opacity="0.25" stroke-width="2"/>
+    <line x1="180" y1="156" x2="290" y2="96" stroke="#22D3EE" stroke-opacity="0.25" stroke-width="2"/>
+    <circle cx="60" cy="96" r="26" fill="#0D161A" stroke="#22D3EE" stroke-width="2"/>
+    <text x="60" y="100" text-anchor="middle" fill="#22D3EE" font-family="ui-monospace, monospace" font-size="11">LLM</text>
+    <circle cx="180" cy="36" r="24" fill="#0D161A" stroke="#22D3EE" stroke-opacity="0.7" stroke-width="1.5"/>
+    <text x="180" y="40" text-anchor="middle" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="11">RAG</text>
+    <circle cx="180" cy="156" r="24" fill="#0D161A" stroke="#22D3EE" stroke-opacity="0.7" stroke-width="1.5"/>
+    <text x="180" y="160" text-anchor="middle" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="11">RPC</text>
+    <circle cx="290" cy="96" r="26" fill="#0D161A" stroke="#22D3EE" stroke-width="2"/>
+    <text x="290" y="100" text-anchor="middle" fill="#22D3EE" font-family="ui-monospace, monospace" font-size="11">RLS</text>
+  </g>
+</svg>
