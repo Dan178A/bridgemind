@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API · lint, typecheck y tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: bridge_owner
+          POSTGRES_PASSWORD: ci_owner_password
+          POSTGRES_DB: bridgemind
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U bridge_owner -d bridgemind"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      qdrant:
+        image: qdrant/qdrant:latest
+        ports:
+          - 6333:6333
+    env:
+      SESSION_SECRET: ci-session-secret-0123456789-abcdefghij
+      BRIDEMIND_TEST_ADMIN_URL: postgresql://bridge_owner:ci_owner_password@localhost:5433/bridgemind
+      BRIDEMIND_TEST_APP_URL: postgresql://bridge_app:ci_app_password@localhost:5433/bridgemind
+      QDRANT_URL: http://localhost:6333
+      QDRANT_COLLECTION: bridgemind_docs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: app/uv.lock
+
+      - name: Instalar dependencias desde el lockfile
+        working-directory: app
+        run: uv sync --frozen
+
+      - name: Esperar a Qdrant
+        run: |
+          for intento in $(seq 1 60); do
+            if curl -fsS http://localhost:6333/readyz >/dev/null; then
+              echo "Qdrant listo"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Qdrant no respondió en 60 segundos" >&2
+          exit 1
+
+      - name: Crear rol de aplicación y aplicar migraciones
+        env:
+          PGPASSWORD: ci_owner_password
+        run: |
+          psql -h localhost -p 5433 -U bridge_owner -d bridgemind -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE bridge_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD 'ci_app_password';"
+          for script in sql/*.sql; do
+            echo "Aplicando $script"
+            psql -h localhost -p 5433 -U bridge_owner -d bridgemind -v ON_ERROR_STOP=1 -f "$script"
+          done
+
+      - name: Lint
+        working-directory: app
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Typecheck
+        working-directory: app
+        run: uv run pyright
+
+      - name: Tests
+        working-directory: app
+        run: uv run pytest -ra
+
+  widget:
+    name: Widget · lint, typecheck, tests y build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Configurar Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: widget/pnpm-lock.yaml
+
+      - name: Instalar dependencias desde el lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
