@@ -1,6 +1,6 @@
 [project]
 name = "bridgemind-api"
-version = "0.2.0"
+version = "0.3.0"
 description = "Router de intenciones seguro: RAG con citas en Qdrant y funciones RPC con lista blanca sobre PostgreSQL 17."
 requires-python = ">=3.12"
 dependencies = [
