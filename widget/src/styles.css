@@ -1,0 +1,242 @@
+:root {
+  --bm-bg: #0a0907;
+  --bm-surface: #0d161a;
+  --bm-surface-strong: #122229;
+  --bm-border: rgba(34, 211, 238, 0.22);
+  --bm-accent: #22d3ee;
+  --bm-text: #e7f6f8;
+  --bm-muted: #8aa6ad;
+  --bm-user: #13313a;
+  --bm-danger: #fb7185;
+  --bm-radius: 14px;
+}
+
+.bm-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 440px);
+  max-height: min(72vh, 620px);
+  padding: 18px;
+  border: 1px solid var(--bm-border);
+  border-radius: var(--bm-radius);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(34, 211, 238, 0.12), transparent 60%),
+    var(--bm-surface);
+  color: var(--bm-text);
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+}
+
+.bm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bm-title {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0.01em;
+}
+
+.bm-subtitle {
+  margin: 2px 0 0;
+  color: var(--bm-muted);
+  font-size: 12px;
+}
+
+.bm-status {
+  width: 9px;
+  height: 9px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--bm-accent);
+  box-shadow: 0 0 12px var(--bm-accent);
+}
+
+.bm-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.bm-empty {
+  color: var(--bm-muted);
+  font-style: italic;
+}
+
+.bm-message {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 88%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bm-surface-strong);
+}
+
+.bm-message--user {
+  align-self: flex-end;
+  background: var(--bm-user);
+}
+
+.bm-message--assistant {
+  align-self: flex-start;
+  border: 1px solid var(--bm-border);
+}
+
+.bm-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bm-mode {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 1px solid var(--bm-border);
+  border-radius: 999px;
+  color: var(--bm-accent);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bm-citations,
+.bm-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bm-citation {
+  padding: 4px 9px;
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bm-accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bm-citation:hover,
+.bm-citation:focus-visible {
+  background: rgba(34, 211, 238, 0.14);
+  outline: none;
+}
+
+.bm-metric {
+  display: flex;
+  flex-direction: column;
+  min-width: 84px;
+  padding: 8px 10px;
+  border: 1px solid var(--bm-border);
+  border-radius: 10px;
+  background: rgba(10, 9, 7, 0.45);
+}
+
+.bm-metric__label {
+  color: var(--bm-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bm-metric__value {
+  font-size: 18px;
+  color: var(--bm-accent);
+}
+
+.bm-metric__detail {
+  color: var(--bm-muted);
+  font-size: 11px;
+}
+
+.bm-error {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  border-radius: 10px;
+  background: rgba(251, 113, 133, 0.08);
+  color: var(--bm-danger);
+  font-size: 13px;
+}
+
+.bm-form {
+  display: flex;
+  gap: 8px;
+}
+
+.bm-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bm-border);
+  border-radius: 10px;
+  background: var(--bm-bg);
+  color: var(--bm-text);
+  font: inherit;
+}
+
+.bm-input:focus-visible {
+  outline: 2px solid var(--bm-accent);
+  outline-offset: 1px;
+}
+
+.bm-send {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--bm-accent);
+  color: #062126;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bm-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bm-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.bm-demo {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--bm-bg);
+}
+
+.bm-demo-missing {
+  max-width: 520px;
+  padding: 24px;
+  border: 1px solid var(--bm-border);
+  border-radius: var(--bm-radius);
+  color: var(--bm-text);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
