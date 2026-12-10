@@ -1,0 +1,3 @@
+# Finales de línea normalizados: LF en el repositorio y en el árbol de trabajo.
+# Evita que scripts de inicialización y SQL lleguen con CRLF a los contenedores.
+* text=auto eol=lf

@@ -5,6 +5,7 @@ docs/ARCHITECTURE.md
 # Entorno y dependencias
 .env
 .env.*
+!.env.example
 .venv/
 __pycache__/
 *.pyc
@@ -12,3 +13,12 @@ node_modules/
 dist/
 *.log
 .DS_Store
+
+# Cachés y artefactos de herramientas (Python y frontend)
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage/
+*.tsbuildinfo
+.vite/
