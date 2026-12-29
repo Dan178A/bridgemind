@@ -10,7 +10,7 @@ from collections.abc import Iterator
 import pytest
 
 from knowledge import KnowledgeBase, Page
-from tests.conftest import TEST_ORG_ALFA, TEST_ORG_BETA
+from tests.conftest import TEST_ORG_ALFA, TEST_ORG_BETA, skip_or_fail
 
 pytestmark = pytest.mark.qdrant_server
 
@@ -34,14 +34,14 @@ def _wait_until_ready(base: KnowledgeBase) -> None:
 def server_knowledge() -> Iterator[KnowledgeBase]:
     url = os.environ.get("QDRANT_URL")
     if not url:
-        pytest.skip("QDRANT_URL no está definida")
+        skip_or_fail("QDRANT_URL no está definida")
     collection = f"bridgemind_test_{uuid.uuid4().hex[:10]}"
     base = KnowledgeBase(url=url, collection=collection)
     try:
         _wait_until_ready(base)
     except Exception as exc:  # pragma: no cover - servicio caído
         base.close()
-        pytest.skip(f"Qdrant no disponible en {url}: {exc.__class__.__name__}")
+        skip_or_fail(f"Qdrant no disponible en {url}: {exc.__class__.__name__}")
     try:
         yield base
     finally:

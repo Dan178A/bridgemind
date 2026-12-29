@@ -1,8 +1,10 @@
-# BridgeMind — PostgreSQL 17 + Qdrant para desarrollo local.
+# BridgeMind — PostgreSQL 17 + Qdrant + API para desarrollo local.
 #
 # Las credenciales NO viven en este archivo: se interpolan desde un archivo
 # `.env` (git-ignored) situado junto a este compose. Copia `.env.example` a
-# `.env` y completa los valores antes de ejecutar `docker compose up -d`.
+# `.env` (sus valores son de desarrollo) y ejecuta `docker compose up -d`.
+# Los puertos se publican SOLO en 127.0.0.1 para no exponer la base ni Qdrant
+# a la red local.
 services:
   postgres:
     image: postgres:17-alpine
@@ -14,7 +16,7 @@ services:
       # imagen crea ese rol con ella en el primer arranque (volumen vacío).
       BRIDGE_APP_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD es obligatorio, copia .env.example a .env y complétalo}"
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Los inicializadores solo se ejecutan cuando el volumen de datos está vacío.
@@ -27,11 +29,46 @@ services:
       retries: 20
 
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.21.0
     ports:
-      - "${QDRANT_PORT:-6333}:6333"
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    # Para exigir API key: define QDRANT_API_KEY en .env y descomenta:
+    # environment:
+    #   QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
     volumes:
       - qdrant_data:/qdrant/storage
+
+  api:
+    build:
+      context: ./app
+    environment:
+      SESSION_SECRET: "${SESSION_SECRET:?SESSION_SECRET es obligatorio, copia .env.example a .env y complétalo}"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-bridgemind}
+      DB_USER: bridge_app
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD es obligatorio, copia .env.example a .env y complétalo}"
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-bridgemind_docs}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:3105}
+    ports:
+      - "127.0.0.1:8185:8185"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8185/health', timeout=3)\"",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
 
 volumes:
   postgres_data:

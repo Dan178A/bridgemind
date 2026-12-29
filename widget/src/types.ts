@@ -30,6 +30,8 @@ export interface ChatMessage {
   mode?: ChatMode;
   citations?: Citation[];
   metrics?: Metric[];
+  /** Mensaje de usuario cuya petición falló; se puede reintentar. */
+  failed?: boolean;
 }
 
 export interface BridgeWidgetProps {
@@ -41,6 +43,8 @@ export interface BridgeWidgetProps {
   subtitle?: string;
   placeholder?: string;
   initialMessages?: ChatMessage[];
+  /** Identificador de conversación inicial; si falta se genera uno en el primer envío. */
+  conversationId?: string | null;
   onCitationClick?: (citation: Citation) => void;
   /** Inyectable en pruebas; por defecto usa `fetch` global. */
   fetcher?: typeof fetch | undefined;

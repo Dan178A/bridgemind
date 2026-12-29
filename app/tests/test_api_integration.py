@@ -232,3 +232,124 @@ def test_invalid_document_id_is_rejected(integration_client: TestClient, make_to
         headers=auth(make_token(TEST_ORG_ALFA)),
     )
     assert response.status_code == 422
+
+
+def test_same_document_id_in_two_orgs_stays_isolated(
+    integration_client: TestClient, make_token
+) -> None:
+    alfa_headers = auth(make_token(TEST_ORG_ALFA))
+    beta_headers = auth(make_token(TEST_ORG_BETA))
+
+    alfa_doc = integration_client.post(
+        "/v1/documents",
+        json={
+            "document_id": "manual-compartido",
+            "pages": [{"page": 1, "text": "Revisión mensual de la bomba de agua y su filtro."}],
+        },
+        headers=alfa_headers,
+    )
+    assert alfa_doc.status_code == 201, alfa_doc.text
+
+    beta_doc = integration_client.post(
+        "/v1/documents",
+        json={
+            "document_id": "manual-compartido",
+            "pages": [{"page": 1, "text": "Mantenimiento del compresor y cambio de aceite."}],
+        },
+        headers=beta_headers,
+    )
+    assert beta_doc.status_code == 201, beta_doc.text
+
+    alfa = integration_client.post(
+        "/v1/chat",
+        json={"message": "¿Qué dice el manual sobre la bomba de agua?"},
+        headers=alfa_headers,
+    )
+    assert alfa.status_code == 200, alfa.text
+    assert alfa.json()["citations"]
+    assert "bomba" in alfa.json()["reply"].lower()
+
+    beta = integration_client.post(
+        "/v1/chat",
+        json={"message": "¿Qué dice el manual sobre el compresor?"},
+        headers=beta_headers,
+    )
+    assert beta.status_code == 200, beta.text
+    assert beta.json()["citations"]
+    assert "compresor" in beta.json()["reply"].lower()
+
+
+def test_reingest_shorter_document_drops_removed_page(
+    integration_client: TestClient, make_token
+) -> None:
+    headers = auth(make_token(TEST_ORG_ALFA))
+    first = integration_client.post(
+        "/v1/documents",
+        json={
+            "document_id": "manual-reingesta",
+            "pages": [
+                {"page": 1, "text": "Procedimiento de seguridad del panel eléctrico."},
+                {"page": 2, "text": "Los extintores de incendios se recargan cada año."},
+            ],
+        },
+        headers=headers,
+    )
+    assert first.status_code == 201, first.text
+
+    shorter = integration_client.post(
+        "/v1/documents",
+        json={
+            "document_id": "manual-reingesta",
+            "pages": [
+                {"page": 1, "text": "Procedimiento de seguridad del panel eléctrico."},
+            ],
+        },
+        headers=headers,
+    )
+    assert shorter.status_code == 201, shorter.text
+
+    query = integration_client.post(
+        "/v1/chat",
+        json={"message": "¿Qué dice el manual sobre la recarga del extintor de incendios?"},
+        headers=headers,
+    )
+    assert query.status_code == 200, query.text
+    citations = query.json()["citations"]
+    assert all(citation["page"] != 2 for citation in citations)
+    assert all("extintor" not in citation["snippet"].lower() for citation in citations)
+
+
+def test_pdf_ingestion_rejects_non_pdf_magic_bytes(
+    integration_client: TestClient, make_token
+) -> None:
+    response = integration_client.post(
+        "/v1/documents/pdf",
+        data={"document_id": "manual-falso"},
+        files={"file": ("manual.pdf", b"esto no es un PDF", "application/pdf")},
+        headers=auth(make_token(TEST_ORG_ALFA)),
+    )
+    assert response.status_code == 422
+
+
+def test_irrelevant_rag_query_returns_no_citations(
+    integration_client: TestClient, make_token
+) -> None:
+    headers = auth(make_token(TEST_ORG_ALFA))
+    ingest = integration_client.post(
+        "/v1/documents",
+        json={
+            "document_id": "manual-bomba",
+            "pages": [{"page": 1, "text": "Revisión mensual del filtro de la bomba de agua."}],
+        },
+        headers=headers,
+    )
+    assert ingest.status_code == 201, ingest.text
+
+    query = integration_client.post(
+        "/v1/chat",
+        json={"message": "¿Cuál es el procedimiento para solicitar vacaciones?"},
+        headers=headers,
+    )
+    assert query.status_code == 200, query.text
+    assert query.json()["citations"] == []
+    assert "No encontré" in query.json()["reply"]

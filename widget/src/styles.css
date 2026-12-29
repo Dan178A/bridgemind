@@ -11,6 +11,11 @@
   --bm-radius: 14px;
 }
 
+.bm-widget,
+.bm-widget * {
+  box-sizing: border-box;
+}
+
 .bm-widget {
   display: flex;
   flex-direction: column;
@@ -135,7 +140,52 @@
 .bm-citation:hover,
 .bm-citation:focus-visible {
   background: rgba(34, 211, 238, 0.14);
-  outline: none;
+}
+
+.bm-citation:focus-visible,
+.bm-send:focus-visible,
+.bm-retry:focus-visible {
+  outline: 2px solid var(--bm-accent);
+  outline-offset: 2px;
+}
+
+.bm-citation--static {
+  cursor: default;
+  text-decoration: none;
+}
+
+.bm-snippet {
+  margin: 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--bm-border);
+  color: var(--bm-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bm-message--failed {
+  border-color: rgba(251, 113, 133, 0.5);
+}
+
+.bm-retry {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 1px solid rgba(251, 113, 133, 0.5);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bm-danger);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bm-retry:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .bm-metric {
@@ -183,8 +233,9 @@
 .bm-input {
   flex: 1;
   min-width: 0;
+  min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--bm-border);
+  border: 1px solid rgba(34, 211, 238, 0.45);
   border-radius: 10px;
   background: var(--bm-bg);
   color: var(--bm-text);
@@ -197,6 +248,7 @@
 }
 
 .bm-send {
+  min-height: 44px;
   padding: 10px 16px;
   border: 0;
   border-radius: 10px;

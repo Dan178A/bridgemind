@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest an idea or a new whitelisted RPC function
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: For a new RPC, include the typed arguments and the kind of rows returned.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: guardrails
+    attributes:
+      label: Guardrails
+      options:
+        - label: The proposal keeps the LLM/router away from free-form SQL
+        - label: The proposal respects tenant isolation (org_id from the session token)

@@ -17,7 +17,8 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from config import Settings
 from identity import (
@@ -45,6 +46,11 @@ from rpc_dispatcher import (
 SERVICE_NAME = "bridgemind-api"
 SERVICE_VERSION = "0.3.0"
 MAX_PDF_BYTES = 20 * 1024 * 1024
+MAX_DOCUMENT_PAGES = 500
+MAX_PAGE_CHARS = 200_000
+MAX_DOCUMENT_CHARS = 1_000_000
+MAX_JSON_BODY_BYTES = 8 * 1024 * 1024
+MAX_MULTIPART_BODY_BYTES = MAX_PDF_BYTES + 1024 * 1024
 DOCUMENT_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
 
 logger = logging.getLogger("bridgemind.api")
@@ -97,7 +103,7 @@ class DocumentPage(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     page: int = Field(ge=1, le=100_000)
-    text: str = Field(min_length=1, max_length=200_000)
+    text: str = Field(min_length=1, max_length=MAX_PAGE_CHARS)
 
 
 class DocumentIngestRequest(BaseModel):
@@ -106,7 +112,16 @@ class DocumentIngestRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
     document_id: str = Field(pattern=DOCUMENT_ID_PATTERN)
-    pages: list[DocumentPage] = Field(min_length=1, max_length=500)
+    pages: list[DocumentPage] = Field(min_length=1, max_length=MAX_DOCUMENT_PAGES)
+
+    @model_validator(mode="after")
+    def _limitar_texto_total(self) -> DocumentIngestRequest:
+        total = sum(len(page.text) for page in self.pages)
+        if total > MAX_DOCUMENT_CHARS:
+            raise ValueError(
+                f"el documento supera el límite de {MAX_DOCUMENT_CHARS} caracteres en total"
+            )
+        return self
 
 
 class DocumentIngestResponse(BaseModel):
@@ -245,6 +260,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_methods=["GET", "POST"],
             allow_headers=["Authorization", "Content-Type"],
         )
+
+    @app.middleware("http")
+    async def limit_body_size(request: Request, call_next):  # type: ignore[no-untyped-def]
+        """Rechaza cuerpos declarados por encima del límite antes de parsearlos."""
+        limit = (
+            MAX_MULTIPART_BODY_BYTES
+            if request.url.path == "/v1/documents/pdf"
+            else MAX_JSON_BODY_BYTES
+        )
+        declared_header = request.headers.get("content-length")
+        if declared_header is not None:
+            try:
+                declared = int(declared_header)
+            except ValueError:
+                declared = None
+            if declared is not None and declared > limit:
+                return JSONResponse(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    content={"detail": "el cuerpo de la petición supera el límite permitido"},
+                )
+        return await call_next(request)
 
     @app.get("/health", response_model=HealthResponse)
     def health(services: Annotated[AppServices, Depends(get_services)]) -> HealthResponse:
@@ -416,12 +452,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status_code=status.HTTP_201_CREATED,
         response_model=DocumentIngestResponse,
     )
-    async def ingest_pdf(
+    def ingest_pdf(
         document_id: Annotated[str, Form(pattern=DOCUMENT_ID_PATTERN)],
         file: Annotated[UploadFile, File()],
         identity: Annotated[SessionIdentity, Depends(get_identity)],
         services: Annotated[AppServices, Depends(get_services)],
     ) -> DocumentIngestResponse:
+        # Endpoint síncrono: FastAPI lo ejecuta en su threadpool, así la
+        # extracción con pypdf y la indexación no bloquean el event loop.
         knowledge = services.knowledge
         if knowledge is None:
             raise HTTPException(
@@ -435,14 +473,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
                 detail="se esperaba un archivo PDF",
             )
-        contents = await file.read(MAX_PDF_BYTES + 1)
+        contents = file.file.read(MAX_PDF_BYTES + 1)
         if len(contents) > MAX_PDF_BYTES:
             raise HTTPException(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 detail="el PDF supera el límite de 20 MB",
             )
+        if not contents.startswith(b"%PDF-"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="el archivo no es un PDF válido",
+            )
 
         pages = _extract_pdf_pages(contents)
+        _validate_extracted_pages(pages)
         try:
             result = knowledge.ingest_pages(identity.org_id, document_id, pages)
         except MissingOrganizationError as exc:
@@ -483,12 +527,17 @@ def _extract_pdf_pages(contents: bytes) -> list[Page]:
         reader = PdfReader(io.BytesIO(contents))
         if reader.is_encrypted:
             try:
-                reader.decrypt("")
+                decrypted = reader.decrypt("")
             except Exception as exc:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="el PDF está cifrado y no se puede leer",
                 ) from exc
+            if not decrypted:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="el PDF está cifrado y no se puede leer",
+                )
         pages = [
             Page(number=index, text=(pdf_page.extract_text() or ""))
             for index, pdf_page in enumerate(reader.pages, start=1)
@@ -507,6 +556,26 @@ def _extract_pdf_pages(contents: bytes) -> list[Page]:
             detail="el PDF no contiene texto extraíble",
         )
     return pages
+
+
+def _validate_extracted_pages(pages: list[Page]) -> None:
+    """Aplica a los PDF los mismos topes que a la ingesta JSON por páginas."""
+    if len(pages) > MAX_DOCUMENT_PAGES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"el PDF supera el límite de {MAX_DOCUMENT_PAGES} páginas",
+        )
+    for page in pages:
+        if len(page.text) > MAX_PAGE_CHARS:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"una página del PDF supera el límite de {MAX_PAGE_CHARS} caracteres",
+            )
+    if sum(len(page.text) for page in pages) > MAX_DOCUMENT_CHARS:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"el texto del PDF supera el límite de {MAX_DOCUMENT_CHARS} caracteres",
+        )
 
 
 app = create_app()

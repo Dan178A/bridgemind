@@ -1,0 +1,47 @@
+name: Bug report
+description: Something is not working as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For security vulnerabilities use GitHub private
+        vulnerability reporting (see SECURITY.md) instead of a public issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and the expected behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. cp .env.example .env && ./scripts/demo.sh
+        2. Ask "¿Cuántas órdenes hay por estado?"
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      placeholder: v0.3.0 or commit SHA
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - API (FastAPI)
+        - RPC dispatcher / PostgreSQL
+        - RAG / Qdrant
+        - Widget (React)
+        - SQL schema / docker-compose
+        - Docs
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      render: shell

@@ -131,3 +131,46 @@ def test_search_limit_validation(knowledge: KnowledgeBase) -> None:
         knowledge.search(ORG_A, "bomba", limit=100)
     with pytest.raises(ValueError, match="vacía"):
         knowledge.search(ORG_A, "   ")
+    with pytest.raises(ValueError, match="min_score"):
+        knowledge.search(ORG_A, "bomba", min_score=1.5)
+
+
+def test_same_document_id_in_two_orgs_does_not_collide(knowledge: KnowledgeBase) -> None:
+    """Regresión: el point_id incluye org_id; la org B no pisa el documento de la A."""
+    knowledge.ingest_pages(ORG_A, "manual-compartido", DOC_A)
+    knowledge.ingest_pages(ORG_B, "manual-compartido", DOC_B)
+
+    assert knowledge.count(ORG_A) == 2
+    assert knowledge.count(ORG_B) == 2
+
+    results_a = knowledge.search(ORG_A, "revisión mensual de la bomba de agua")
+    assert results_a
+    assert results_a[0].document_id == "manual-compartido"
+    assert "bomba" in results_a[0].text.lower()
+
+    results_b = knowledge.search(ORG_B, "cambio de aceite del compresor")
+    assert results_b
+    assert results_b[0].document_id == "manual-compartido"
+    assert "compresor" in results_b[0].text.lower()
+
+    ids_a = {chunk.point_id for chunk in chunk_pages("manual-compartido", DOC_A, org_id=ORG_A)}
+    ids_b = {chunk.point_id for chunk in chunk_pages("manual-compartido", DOC_B, org_id=ORG_B)}
+    assert ids_a.isdisjoint(ids_b)
+
+
+def test_reingest_shorter_document_removes_stale_chunks(knowledge: KnowledgeBase) -> None:
+    knowledge.ingest_pages(ORG_A, "doc-alfa", DOC_A)
+    assert knowledge.count(ORG_A) == 2
+
+    knowledge.ingest_pages(ORG_A, "doc-alfa", [DOC_A[0]])
+    assert knowledge.count(ORG_A) == 1
+    results = knowledge.search(ORG_A, "panel eléctrico y ausencia de tensión")
+    assert all(result.page != 2 for result in results)
+    assert all("panel" not in result.text.lower() for result in results)
+
+
+def test_search_discards_irrelevant_or_empty_queries(knowledge: KnowledgeBase) -> None:
+    knowledge.ingest_pages(ORG_A, "doc-alfa", DOC_A)
+    assert knowledge.search(ORG_A, "receta de paella valenciana con marisco") == []
+    assert knowledge.search(ORG_A, "...") == []
+    assert knowledge.search(ORG_A, "bomba de agua", min_score=0.0)

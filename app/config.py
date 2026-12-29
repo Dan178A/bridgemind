@@ -19,6 +19,7 @@ SQL_DIR = REPO_ROOT / "sql"
 
 MIN_SESSION_SECRET_LENGTH = 32
 DB_CONNECT_TIMEOUT_SECONDS = 5
+PLACEHOLDER_VALUE = "CHANGE_ME"
 
 
 def _vacio_a_none(value: object) -> object:
@@ -74,9 +75,27 @@ class Settings(BaseSettings):
     @field_validator("session_secret")
     @classmethod
     def _validar_secreto_de_sesion(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and len(value.get_secret_value()) < MIN_SESSION_SECRET_LENGTH:
+        if value is None:
+            return value
+        raw = value.get_secret_value()
+        if PLACEHOLDER_VALUE in raw:
+            raise ValueError(
+                "SESSION_SECRET conserva el valor CHANGE_ME: reemplázalo por un secreto "
+                f"aleatorio de al menos {MIN_SESSION_SECRET_LENGTH} caracteres"
+            )
+        if len(raw) < MIN_SESSION_SECRET_LENGTH:
             raise ValueError(
                 f"SESSION_SECRET debe tener al menos {MIN_SESSION_SECRET_LENGTH} caracteres"
+            )
+        return value
+
+    @field_validator("db_password", "db_url")
+    @classmethod
+    def _rechazar_placeholder_db(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and PLACEHOLDER_VALUE in value.get_secret_value():
+            raise ValueError(
+                "la credencial de PostgreSQL conserva el valor CHANGE_ME: "
+                "reemplázala por una contraseña propia"
             )
         return value
 

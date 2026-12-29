@@ -242,6 +242,9 @@ def _resolve_app_password(parser: argparse.ArgumentParser, app_url: str | None) 
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Cargar .env antes de construir el parser: los valores por defecto de
+    # argparse (p. ej. --app-url) deben ver las variables del archivo.
+    load_env_file()
     parser = argparse.ArgumentParser(prog="python -m db_bootstrap", description=__doc__)
     parser.add_argument("--admin-url", default=None)
     parser.add_argument("--app-url", default=os.environ.get("BRIDEMIND_TEST_APP_URL"))
@@ -250,7 +253,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--apply-sql", action="store_true")
     args = parser.parse_args(argv)
 
-    load_env_file()
     admin_url = args.admin_url or _resolve_admin_url(parser)
     do_role = args.create_role or not args.apply_sql
     do_sql = args.apply_sql or not args.create_role

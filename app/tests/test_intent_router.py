@@ -59,6 +59,22 @@ def test_list_plan_clamps_limit() -> None:
     assert route.rpc.arguments["limit"] == 100
 
 
+def test_list_plan_accepts_qualifier_before_count() -> None:
+    route = ROUTER.route("Últimas 3 órdenes")
+    assert route.mode == "rpc_query"
+    assert route.rpc is not None
+    assert route.rpc.function == "rpc_list_work_orders"
+    assert route.rpc.arguments == {"limit": 3, "status": None}
+
+
+def test_multi_status_query_does_not_focus_one_status() -> None:
+    route = ROUTER.route("¿Cuántas órdenes abiertas y cerradas hay?")
+    assert route.mode == "rpc_query"
+    assert route.rpc is not None
+    assert route.rpc.function == "rpc_summary_by_status"
+    assert route.rpc.focus_status is None
+
+
 def test_health_plan() -> None:
     route = ROUTER.route("¿Cuál es el estado de la sesión?")
     assert route.rpc is not None

@@ -10,6 +10,7 @@ import os
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import timedelta
+from typing import NoReturn
 from uuid import UUID
 
 import psycopg
@@ -33,6 +34,13 @@ TEST_SECRET = "test-session-secret-0123456789-abcdefghij"
 TEST_ORG_ALFA = UUID("11111111-1111-4111-8111-111111111111")
 TEST_ORG_BETA = UUID("22222222-2222-4222-8222-222222222222")
 TEST_USER = "ana@example.test"
+
+
+def skip_or_fail(message: str) -> NoReturn:
+    """En CI (BRIDEMIND_REQUIRE_INTEGRATION=1) un test de integración omitido es un fallo."""
+    if os.environ.get("BRIDEMIND_REQUIRE_INTEGRATION") == "1":
+        pytest.fail(message)
+    pytest.skip(message)
 
 
 @pytest.fixture
@@ -77,18 +85,18 @@ def pg_databases() -> Iterator[tuple[str, str]]:
     admin_url = os.environ.get("BRIDEMIND_TEST_ADMIN_URL")
     app_url = os.environ.get("BRIDEMIND_TEST_APP_URL")
     if not admin_url or not app_url:
-        pytest.skip("faltan BRIDEMIND_TEST_ADMIN_URL y BRIDEMIND_TEST_APP_URL")
+        skip_or_fail("faltan BRIDEMIND_TEST_ADMIN_URL y BRIDEMIND_TEST_APP_URL")
 
     try:
         with psycopg.connect(admin_url, connect_timeout=3) as conn:
             conn.execute("SELECT 1")
     except psycopg.Error as exc:  # pragma: no cover - entorno sin servicio
-        pytest.skip(f"PostgreSQL no disponible: {exc.__class__.__name__}")
+        skip_or_fail(f"PostgreSQL no disponible: {exc.__class__.__name__}")
 
     app_parsed = conninfo_to_dict(app_url)
     app_password = app_parsed.get("password")
     if not isinstance(app_password, str) or not app_password:
-        pytest.skip("BRIDEMIND_TEST_APP_URL debe incluir la contraseña de bridge_app")
+        skip_or_fail("BRIDEMIND_TEST_APP_URL debe incluir la contraseña de bridge_app")
 
     ensure_application_role(admin_url, app_password)
     database = f"bridgemind_test_{uuid.uuid4().hex[:12]}"
@@ -110,6 +118,22 @@ def integration_client(pg_databases: tuple[str, str]) -> Iterator[TestClient]:
         session_secret=SecretStr(TEST_SECRET),
         db_password=None,
         db_url=SecretStr(app_url),
+        qdrant_url=":memory:",
+        qdrant_api_key=None,
+        qdrant_collection=f"test_{uuid.uuid4().hex[:10]}",
+        cors_allow_origins="",
+    )
+    with TestClient(create_app(settings)) as client:
+        yield client
+
+
+@pytest.fixture
+def memory_rag_client(unit_settings: Settings) -> Iterator[TestClient]:
+    """API con Qdrant en memoria y sin PostgreSQL: ejercita RAG y PDF completos."""
+    settings = Settings(
+        session_secret=unit_settings.session_secret,
+        db_password=None,
+        db_url=None,
         qdrant_url=":memory:",
         qdrant_api_key=None,
         qdrant_collection=f"test_{uuid.uuid4().hex[:10]}",

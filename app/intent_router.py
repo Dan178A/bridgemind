@@ -40,6 +40,8 @@ _RPC_LIST = re.compile(
     r"\b(ordenes|tickets|trabajos|registros)\b"
     r"|\b(ordenes|tickets|trabajos)\b.*\b(recientes|ultimas|ultimos|abiertas|"
     r"cerradas|en curso)\b"
+    r"|\b(ultimas|ultimos|recientes|primeras|primeros)\s+\d{1,3}\s+"
+    r"(ordenes|tickets|trabajos|registros)\b"
 )
 _RPC_GENERIC = re.compile(r"\b(ordenes|tickets|ordenes de trabajo|registros operativos)\b")
 _RAG = re.compile(
@@ -168,14 +170,21 @@ class IntentRouter:
         return None
 
 
-def _detect_status(normalized: str) -> str | None:
+def _detect_statuses(normalized: str) -> list[str]:
+    statuses: list[str] = []
     if "abiert" in normalized:
-        return "open"
+        statuses.append("open")
     if "cerrad" in normalized:
-        return "closed"
+        statuses.append("closed")
     if "en curso" in normalized or "progreso" in normalized:
-        return "in_progress"
-    return None
+        statuses.append("in_progress")
+    return statuses
+
+
+def _detect_status(normalized: str) -> str | None:
+    """Devuelve el estado solo si la consulta menciona exactamente uno."""
+    statuses = _detect_statuses(normalized)
+    return statuses[0] if len(statuses) == 1 else None
 
 
 def _detect_limit(normalized: str) -> int:

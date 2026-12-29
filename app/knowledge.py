@@ -12,7 +12,7 @@ import re
 import threading
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from qdrant_client import QdrantClient, models
@@ -23,7 +23,10 @@ DEFAULT_COLLECTION = "bridgemind_docs"
 DEFAULT_CHUNK_CHARS = 900
 CHUNK_OVERLAP_CHARS = 150
 MAX_SEARCH_LIMIT = 20
+MIN_SEARCH_SCORE = 0.3
+MAX_CHUNKS_PER_DOCUMENT = 4000
 _UPSERT_BATCH_SIZE = 64
+_SCROLL_BATCH_SIZE = 256
 _POINT_NAMESPACE = uuid.UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
 _DOCUMENT_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
@@ -145,14 +148,21 @@ def chunk_pages(
     document_id: str,
     pages: list[Page],
     max_chars: int = DEFAULT_CHUNK_CHARS,
+    org_id: UUID | str | None = None,
 ) -> list[Chunk]:
-    """Trocea cada página por separado conservando su número exacto."""
+    """Trocea cada página por separado conservando su número exacto.
+
+    El `point_id` es determinista e incluye la organización cuando se indica:
+    dos organizaciones con el mismo `document_id` nunca comparten puntos.
+    """
     validate_document_id(document_id)
+    scope = "" if org_id is None else str(org_id)
     chunks: list[Chunk] = []
     for page in validate_pages(pages):
         for index, text in enumerate(split_text(page.text, max_chars=max_chars)):
             point_id = uuid.uuid5(
-                _POINT_NAMESPACE, f"bridgemind:{document_id}:{page.number}:{index}"
+                _POINT_NAMESPACE,
+                f"bridgemind:{scope}:{document_id}:{page.number}:{index}",
             )
             chunks.append(
                 Chunk(
@@ -222,10 +232,17 @@ class KnowledgeBase:
         if org_id is None:
             raise MissingOrganizationError("org_id es obligatorio para ingerir")
         validate_document_id(document_id)
-        chunks = chunk_pages(document_id, pages)
+        chunks = chunk_pages(document_id, pages, org_id=org_id)
         if not chunks:
             raise InvalidDocumentError("el documento no contiene texto indexable")
+        if len(chunks) > MAX_CHUNKS_PER_DOCUMENT:
+            raise InvalidDocumentError(
+                f"el documento supera el máximo de {MAX_CHUNKS_PER_DOCUMENT} fragmentos"
+            )
         self.ensure_collection()
+        existing_ids = self._document_point_ids(org_id, document_id)
+        new_ids = {chunk.point_id for chunk in chunks}
+        stale_ids = sorted(existing_ids - new_ids)
         points = [
             models.PointStruct(
                 id=chunk.point_id,
@@ -247,6 +264,14 @@ class KnowledgeBase:
                     points=points[start : start + _UPSERT_BATCH_SIZE],
                     wait=True,
                 )
+            if stale_ids:
+                # Re-ingesta más corta o con páginas eliminadas: retira los
+                # fragmentos antiguos solo después de escribir los nuevos.
+                self._client.delete(
+                    collection_name=self._collection,
+                    points_selector=models.PointIdsList(points=cast(Any, stale_ids)),
+                    wait=True,
+                )
         except Exception as exc:
             raise KnowledgeUnavailableError("no se pudo indexar el documento") from exc
         return IngestResult(
@@ -261,14 +286,20 @@ class KnowledgeBase:
         org_id: UUID | None,
         query: str,
         limit: int = 4,
+        min_score: float = MIN_SEARCH_SCORE,
     ) -> list[RetrievedChunk]:
-        """Recupera fragmentos de una sola organización; sin org_id se rechaza."""
+        """Recupera fragmentos relevantes de una organización; sin org_id se rechaza."""
         if org_id is None:
             raise MissingOrganizationError("org_id es obligatorio para buscar")
         if not query.strip():
             raise ValueError("la consulta no puede estar vacía")
         if not 1 <= limit <= MAX_SEARCH_LIMIT:
             raise ValueError(f"limit debe estar entre 1 y {MAX_SEARCH_LIMIT}")
+        if not 0.0 <= min_score <= 1.0:
+            raise ValueError("min_score debe estar entre 0 y 1")
+        query_vector = embed_text(query)
+        if not any(query_vector):
+            return []
         self.ensure_collection()
         query_filter = models.Filter(
             must=[
@@ -281,7 +312,7 @@ class KnowledgeBase:
         try:
             response = self._client.query_points(
                 collection_name=self._collection,
-                query=embed_text(query),
+                query=query_vector,
                 query_filter=query_filter,
                 limit=limit,
                 with_payload=True,
@@ -292,7 +323,10 @@ class KnowledgeBase:
 
         results: list[RetrievedChunk] = []
         for point in response.points:
-            parsed = _parse_payload(point.payload)
+            score = float(point.score)
+            if score < min_score:
+                continue
+            parsed = _parse_payload(point.payload, expected_org=str(org_id))
             if parsed is None:
                 continue
             document_id, page, text = parsed
@@ -301,10 +335,39 @@ class KnowledgeBase:
                     document_id=document_id,
                     page=page,
                     text=text,
-                    score=float(point.score),
+                    score=score,
                 )
             )
         return results
+
+    def _document_point_ids(self, org_id: UUID, document_id: str) -> set[str]:
+        """Identificadores de los puntos actuales de un documento en una organización."""
+        selector = models.Filter(
+            must=[
+                models.FieldCondition(key="org_id", match=models.MatchValue(value=str(org_id))),
+                models.FieldCondition(
+                    key="document_id", match=models.MatchValue(value=document_id)
+                ),
+            ]
+        )
+        ids: set[str] = set()
+        offset: Any = None
+        try:
+            while True:
+                records, offset = self._client.scroll(
+                    collection_name=self._collection,
+                    scroll_filter=selector,
+                    limit=_SCROLL_BATCH_SIZE,
+                    offset=offset,
+                    with_payload=False,
+                    with_vectors=False,
+                )
+                ids.update(str(record.id) for record in records)
+                if offset is None or not records:
+                    break
+        except Exception as exc:
+            raise KnowledgeUnavailableError("no se pudo leer el documento existente") from exc
+        return ids
 
     def count(self, org_id: UUID | None) -> int:
         """Número de fragmentos de una organización (diagnóstico y pruebas)."""
@@ -340,9 +403,13 @@ class KnowledgeBase:
         self._client.close()
 
 
-def _parse_payload(payload: dict[str, Any] | None) -> tuple[str, int, str] | None:
-    """Descarta puntos malformados en lugar de propagar payloads inesperados."""
+def _parse_payload(
+    payload: dict[str, Any] | None, expected_org: str | None = None
+) -> tuple[str, int, str] | None:
+    """Descarta puntos malformados o de otra organización (defensa en profundidad)."""
     if not payload:
+        return None
+    if expected_org is not None and payload.get("org_id") != expected_org:
         return None
     document_id = payload.get("document_id")
     page = payload.get("page")

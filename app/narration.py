@@ -76,9 +76,9 @@ def _narrate_summary(value: Any, requested_status: str | None) -> Narration:
         for status, label in STATUS_LABELS.items()
         if status in counts
     ]
-    parts = [f"{count} {STATUS_LABELS[status]}" for status, count in counts.items()]
+    parts = [_order_phrase(count, status) for status, count in counts.items()]
     if requested_status in STATUS_LABELS and requested_status in counts:
-        reply = f"Hay {counts[requested_status]} órdenes {STATUS_LABELS[requested_status]}."
+        reply = f"Hay {_order_phrase(counts[requested_status], requested_status)}."
     else:
         reply = f"Hay {_join_spanish(parts)}."
     return Narration(reply=reply, metrics=metrics)
@@ -97,7 +97,10 @@ def _narrate_list(value: Any) -> Narration:
         status = _as_text(row.get("status")) or "open"
         label = STATUS_LABELS_SINGULAR.get(status, status)
         described.append(f"{code} ({title}, {label})")
-    reply = f"Estas son las {len(described)} órdenes más recientes: {_join_spanish(described)}."
+    if len(described) == 1:
+        reply = f"Esta es la orden más reciente: {described[0]}."
+    else:
+        reply = f"Estas son las {len(described)} órdenes más recientes: {_join_spanish(described)}."
     counts: dict[str, int] = {}
     for row in work_orders:
         status = _as_text(row.get("status")) or "open"
@@ -156,6 +159,13 @@ def narrate_documents(query: str, chunks: list[RetrievedChunk]) -> Narration:
         f"Según los documentos recuperados para «{query.strip()}»: {excerpt} Fuentes: {sources}."
     )
     return Narration(reply=reply, citations=citations)
+
+
+def _order_phrase(count: int, status: str) -> str:
+    """Concordancia singular/plural: '1 orden cerrada', '3 órdenes abiertas'."""
+    if count == 1:
+        return f"1 orden {STATUS_LABELS_SINGULAR[status]}"
+    return f"{count} órdenes {STATUS_LABELS[status]}"
 
 
 def _counts_by_status(value: Any) -> dict[str, int]:
