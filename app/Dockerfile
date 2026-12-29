@@ -1,7 +1,7 @@
 # BridgeMind API — imagen para la demo local (`docker compose up`) y despliegue.
 FROM ghcr.io/astral-sh/uv:0.11.21 AS uv
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
