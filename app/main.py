@@ -277,7 +277,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 declared = None
             if declared is not None and declared > limit:
                 return JSONResponse(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                     content={"detail": "el cuerpo de la petición supera el límite permitido"},
                 )
         return await call_next(request)
@@ -432,7 +432,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from exc
         except InvalidDocumentError as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=str(exc),
             ) from exc
         except KnowledgeUnavailableError as exc:
@@ -476,12 +476,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         contents = file.file.read(MAX_PDF_BYTES + 1)
         if len(contents) > MAX_PDF_BYTES:
             raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail="el PDF supera el límite de 20 MB",
             )
         if not contents.startswith(b"%PDF-"):
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="el archivo no es un PDF válido",
             )
 
@@ -496,7 +496,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from exc
         except InvalidDocumentError as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=str(exc),
             ) from exc
         except KnowledgeUnavailableError as exc:
@@ -530,12 +530,12 @@ def _extract_pdf_pages(contents: bytes) -> list[Page]:
                 decrypted = reader.decrypt("")
             except Exception as exc:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="el PDF está cifrado y no se puede leer",
                 ) from exc
             if not decrypted:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="el PDF está cifrado y no se puede leer",
                 )
         pages = [
@@ -546,13 +546,13 @@ def _extract_pdf_pages(contents: bytes) -> list[Page]:
         raise
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="el PDF no se pudo interpretar",
         ) from exc
     pages = [page for page in pages if page.text.strip()]
     if not pages:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="el PDF no contiene texto extraíble",
         )
     return pages
@@ -562,18 +562,18 @@ def _validate_extracted_pages(pages: list[Page]) -> None:
     """Aplica a los PDF los mismos topes que a la ingesta JSON por páginas."""
     if len(pages) > MAX_DOCUMENT_PAGES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"el PDF supera el límite de {MAX_DOCUMENT_PAGES} páginas",
         )
     for page in pages:
         if len(page.text) > MAX_PAGE_CHARS:
             raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail=f"una página del PDF supera el límite de {MAX_PAGE_CHARS} caracteres",
             )
     if sum(len(page.text) for page in pages) > MAX_DOCUMENT_CHARS:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"el texto del PDF supera el límite de {MAX_DOCUMENT_CHARS} caracteres",
         )
 

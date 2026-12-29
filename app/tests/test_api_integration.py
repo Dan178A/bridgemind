@@ -43,7 +43,7 @@ def test_rpc_summary_uses_token_organization(integration_client: TestClient, mak
     body = alfa.json()
     assert body["mode"] == "rpc_query"
     assert metrics_map(body) == {"Abiertas": "3", "En curso": "1", "Cerradas": "2"}
-    assert "3 abiertas" in body["reply"]
+    assert body["reply"] == "Hay 3 órdenes abiertas, 1 orden en curso y 2 órdenes cerradas."
 
     beta = integration_client.post(
         "/v1/chat",

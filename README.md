@@ -151,7 +151,7 @@ curl -s http://localhost:8185/v1/chat \
 ```json
 {
   "mode": "rpc_query",
-  "reply": "Hay 3 abiertas, 1 en curso y 2 cerradas.",
+  "reply": "Hay 3 órdenes abiertas, 1 orden en curso y 2 órdenes cerradas.",
   "citations": [],
   "metrics": [
     { "label": "Abiertas", "value": "3", "detail": null },
