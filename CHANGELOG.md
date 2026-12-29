@@ -6,6 +6,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Security
 
 - Qdrant point IDs now include `org_id`; two organizations using the same
@@ -36,6 +38,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Spanish singular/plural in narration (`1 orden cerrada`).
 - Router accepts "últimas N órdenes" and does not focus a single status when
   several are mentioned.
+
+### Changed
+
+- Bumped API and widget versions to 0.4.0.
 
 ## [0.3.0] - 2026-12-10
 

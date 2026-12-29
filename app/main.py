@@ -44,7 +44,7 @@ from rpc_dispatcher import (
 )
 
 SERVICE_NAME = "bridgemind-api"
-SERVICE_VERSION = "0.3.0"
+SERVICE_VERSION = "0.4.0"
 MAX_PDF_BYTES = 20 * 1024 * 1024
 MAX_DOCUMENT_PAGES = 500
 MAX_PAGE_CHARS = 200_000
