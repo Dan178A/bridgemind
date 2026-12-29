@@ -45,7 +45,7 @@ jobs:
       QDRANT_COLLECTION: bridgemind_docs
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar Python 3.12
         uses: actions/setup-python@v5
@@ -108,7 +108,7 @@ jobs:
         working-directory: widget
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar pnpm
         uses: pnpm/action-setup@v4
